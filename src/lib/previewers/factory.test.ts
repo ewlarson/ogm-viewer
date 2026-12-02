@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from '@stencil/vitest';
 
-import { previewersFor, previewersForResources } from './factory';
+import { previewersFor, previewersForResources, preferArchivedImages } from './factory';
 import type Resource from '../resources/resource';
 import type { ResourceKind } from '../resources/resource';
 
@@ -15,6 +15,7 @@ import GeoJsonPreviewer from './geojson';
 import ImagePreviewer from './image';
 import LocationPreviewer from './location';
 import OpenIndexMapPreviewer from './openindexmap';
+import PMTilesImagePreviewer from './pmtiles-image';
 import PMTilesRasterPreviewer from './pmtiles-raster';
 import PMTilesVectorPreviewer from './pmtiles-vector';
 import RasterPreviewer from './raster';
@@ -26,6 +27,8 @@ import WmtsPreviewer from './wmts';
 // The factory reads a resource's kind and, for a tileset, asks what it holds. Nothing else, so a
 // plain object stands in for one - and using a real class here would prove less, since the point
 // is that nothing is dispatched on the class.
+const IMAGE_INFO = { width: 10352, height: 6512, tileSize: 512, maxZoom: 5, mimeType: 'image/jpeg' };
+
 const resourceOfKind = (kind: string, extra: object = {}) => ({ kind, id: 'test-record', url: 'https://example.com/data', ...extra }) as unknown as Resource;
 
 // Every kind that resolves without reading anything remote. Note the three that the old instanceof
@@ -67,9 +70,33 @@ describe('previewersFor', () => {
       ['tilejson', true, TileJsonVectorPreviewer],
       ['tilejson', false, TileJsonRasterPreviewer],
     ] as const)('reads a %s archive that says isVector=%s and picks accordingly', async (kind, isVector, expected) => {
-      const [previewer] = await previewersFor(resourceOfKind(kind, { isVector: async () => isVector }));
+      const [previewer] = await previewersFor(resourceOfKind(kind, { isVector: async () => isVector, getImageInfo: async () => undefined }));
 
       expect(previewer.constructor).toBe(expected);
+    });
+
+    it('opens a pixel-space pmtiles archive as an image, not as tiles on the map', async () => {
+      const previewers = await previewersFor(resourceOfKind('pmtiles', { isVector: async () => false, getImageInfo: async () => IMAGE_INFO }));
+
+      expect(previewers).toHaveLength(1);
+      expect(previewers[0].constructor).toBe(PMTilesImagePreviewer);
+      expect(previewers[0].renderer).toBe('image');
+      expect(previewers[0].label()).toBe('Image');
+    });
+
+    it('draws an archive as map tiles when its metadata cannot be read', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const unreadable = resourceOfKind('pmtiles', {
+        isVector: async () => false,
+        getImageInfo: async () => {
+          throw new Error('offline');
+        },
+      });
+
+      const [previewer] = await previewersFor(unreadable);
+
+      expect(previewer.constructor).toBe(PMTilesRasterPreviewer);
+      expect(warn).toHaveBeenCalled();
     });
 
     // Losing the tab would hide the broken reference; the raster previewer will fail on the same
@@ -219,5 +246,66 @@ describe('previewersForResources', () => {
 
       expect(previewers.map(previewer => previewer.constructor)).toEqual([LocationPreviewer]);
     });
+  });
+});
+
+describe('preferArchivedImages', () => {
+  const SERVICE = 'https://tile.example.org/iiif/scan-1';
+  const archive = (sourceService?: string) =>
+    previewersFor(resourceOfKind('pmtiles', { isVector: async () => false, getImageInfo: async () => ({ ...IMAGE_INFO, sourceService }) }));
+  const iiifImage = (url = `${SERVICE}/info.json`) => previewersFor(resourceOfKind('iiif-image', { url }));
+  const manifest = () => previewersFor(resourceOfKind('iiif-manifest', { isGeoreferenced: async () => true }));
+
+  it('shows the archived image first and drops the IIIF image it says it copied, keeping it to fall back on', async () => {
+    const [copied] = await iiifImage();
+    const previewers = preferArchivedImages([copied, ...(await archive(SERVICE))]);
+
+    expect(previewers.map(previewer => previewer.constructor)).toEqual([PMTilesImagePreviewer]);
+    expect((previewers[0] as unknown as { fallback: unknown }).fallback).toBe(copied);
+  });
+
+  it.each([
+    ['the service id', SERVICE],
+    ['info.json with a trailing slash on the source', `${SERVICE}/info.json`],
+    ['another scheme', SERVICE.replace('https:', 'http:')],
+  ])('matches a source spelled as %s', async (_how, url) => {
+    const previewers = preferArchivedImages([...(await iiifImage(url)), ...(await archive(`${SERVICE}/`))]);
+
+    expect(previewers.map(previewer => previewer.constructor)).toEqual([PMTilesImagePreviewer]);
+  });
+
+  it('keeps a IIIF image the archive does not name, after the archive: nothing says it is the same picture', async () => {
+    const previewers = preferArchivedImages([...(await iiifImage('https://elsewhere.example.org/iiif/other')), ...(await archive(SERVICE))]);
+
+    expect(previewers.map(previewer => previewer.constructor)).toEqual([PMTilesImagePreviewer, ImagePreviewer]);
+  });
+
+  it('keeps every IIIF image when the archive does not say where it came from', async () => {
+    const previewers = preferArchivedImages([...(await iiifImage()), ...(await archive())]);
+
+    expect(previewers.map(previewer => previewer.constructor)).toEqual([PMTilesImagePreviewer, ImagePreviewer]);
+  });
+
+  it("keeps a manifest's tabs, after the archive: it may hold more pages, and it places the scan on a map", async () => {
+    const previewers = preferArchivedImages([...(await iiifImage()), ...(await manifest()), ...(await archive(SERVICE))]);
+
+    expect(previewers.map(previewer => previewer.constructor)).toEqual([PMTilesImagePreviewer, ImagePreviewer, GeoreferencePreviewer]);
+    expect(previewers.map(previewer => previewer.kind)).toEqual(['pmtiles', 'iiif-manifest', 'iiif-manifest']);
+  });
+
+  it('leaves a record without an archived image exactly as it was', async () => {
+    const previewers = [...(await iiifImage()), ...(await manifest())];
+
+    expect(preferArchivedImages(previewers)).toEqual(previewers);
+  });
+
+  it('also applies to the tabs a record builds', async () => {
+    const previewers = await previewersForResources([
+      resourceOfKind('iiif-image', { url: `${SERVICE}/info.json` }),
+      resourceOfKind('pmtiles', { isVector: async () => false, getImageInfo: async () => ({ ...IMAGE_INFO, sourceService: SERVICE }) }),
+      resourceOfKind('location'),
+    ]);
+
+    expect(previewers.map(previewer => previewer.constructor)).toEqual([PMTilesImagePreviewer, LocationPreviewer]);
   });
 });
