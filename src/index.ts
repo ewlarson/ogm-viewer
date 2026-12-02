@@ -97,12 +97,13 @@ export { default as EsriFeatureLayerPreviewer } from './lib/previewers/esri-feat
 export { default as EsriImageMapLayerPreviewer } from './lib/previewers/esri-image-map-layer';
 export { default as EsriTiledMapLayerPreviewer } from './lib/previewers/esri-tiled-map-layer';
 export { default as GeoJsonPreviewer, type AddGeoJsonSourceObject } from './lib/previewers/geojson';
-export { default as ImagePreviewer } from './lib/previewers/image';
+export { default as ImagePreviewer, ImageViewerPreviewer } from './lib/previewers/image';
 // `locationsFor` is what <ogm-overview> turns records into: one extent apiece, keeping the place of
 // a record it can't put anywhere, since that place is the number a reader sees on the map.
 // `locationFor` is the one of them <ogm-locator> draws.
 export { default as LocationPreviewer, locationFor, locationsFor } from './lib/previewers/location';
 export { default as OpenIndexMapPreviewer } from './lib/previewers/openindexmap';
+export { default as PMTilesImagePreviewer } from './lib/previewers/pmtiles-image';
 export { default as PMTilesRasterPreviewer } from './lib/previewers/pmtiles-raster';
 export { default as PMTilesVectorPreviewer } from './lib/previewers/pmtiles-vector';
 export { default as TileJsonRasterPreviewer } from './lib/previewers/tilejson-raster';

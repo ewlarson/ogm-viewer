@@ -9,6 +9,7 @@ import { PreviewError } from "./lib/errors";
 import { MapGeoJSONFeature } from "maplibre-gl";
 import { ResourceKind } from "./lib/resources/resource";
 import { RequestTransform } from "./lib/request";
+import { ImageViewerPreviewer } from "./lib/previewers/image";
 import { ContentSearchAnnotation } from "./lib/content-search";
 import { LayerControl } from "./lib/layers";
 import { ColorRampName } from "./lib/colormap";
@@ -18,6 +19,7 @@ export { PreviewError } from "./lib/errors";
 export { MapGeoJSONFeature } from "maplibre-gl";
 export { ResourceKind } from "./lib/resources/resource";
 export { RequestTransform } from "./lib/request";
+export { ImageViewerPreviewer } from "./lib/previewers/image";
 export { ContentSearchAnnotation } from "./lib/content-search";
 export { LayerControl } from "./lib/layers";
 export { ColorRampName } from "./lib/colormap";
@@ -48,7 +50,7 @@ export namespace Components {
           * @default 0
          */
         "padding": number;
-        "previewer": ImagePreviewer;
+        "previewer": ImageViewerPreviewer;
         /**
           * @default initialTheme(this.el)
          */
@@ -510,7 +512,7 @@ declare namespace LocalJSX {
           * @default 0
          */
         "padding"?: number;
-        "previewer"?: ImagePreviewer;
+        "previewer"?: ImageViewerPreviewer;
         /**
           * @default initialTheme(this.el)
          */

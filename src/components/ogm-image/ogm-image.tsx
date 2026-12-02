@@ -7,7 +7,7 @@ import '@awesome.me/webawesome/dist/components/icon/icon.js';
 import { closestAcrossShadows, getElement, findElement } from '../../lib/elements';
 import { referenceError, type PreviewError } from '../../lib/errors';
 import { adoptWebAwesomeTheme, initialTheme, waScope } from '../../lib/init';
-import type ImagePreviewer from '../../lib/previewers/image';
+import type { ImageViewerPreviewer } from '../../lib/previewers/image';
 import Theme from '../../lib/themes/theme';
 import { pixelRegionFor, type ContentSearchAnnotation, type PixelRegion } from '../../lib/content-search';
 
@@ -18,7 +18,7 @@ import { pixelRegionFor, type ContentSearchAnnotation, type PixelRegion } from '
 })
 export class OgmImage {
   @Element() el!: HTMLElement;
-  @Prop() previewer: ImagePreviewer;
+  @Prop() previewer: ImageViewerPreviewer;
   @Prop() theme: 'light' | 'dark' = initialTheme(this.el);
   @Prop() padding: number = 0;
   @Event() imageLoaded: EventEmitter<void>;
@@ -107,7 +107,7 @@ export class OgmImage {
 
   // A different preview to draw. The one leaving closes itself out of the viewer first.
   @Watch('previewer')
-  async onPreviewerChange(_previewer: ImagePreviewer, previous?: ImagePreviewer) {
+  async onPreviewerChange(_previewer: ImageViewerPreviewer, previous?: ImageViewerPreviewer) {
     if (previous) await previous.clearPreview();
     this.pendingRegion = undefined;
     this.removeSearchHighlight();

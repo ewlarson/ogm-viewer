@@ -23,8 +23,9 @@ import XyzResource from './xyz';
 // The kinds whose preview might turn out not to be a map. A scan is drawn on one only when it also
 // says where on the earth it belongs, and that can't be settled here: a IIIF image never carries
 // georeferencing, and a manifest only carries it sometimes, discoverable only by fetching it.
-// Everything else below is a map by construction.
-const MAY_NOT_DRAW_A_MAP: ResourceKind[] = ['iiif-image', 'iiif-manifest'];
+// A PMTiles archive is the same: it may hold a scan in pixel space, known only once its metadata is
+// read. Everything else below is a map by construction.
+const MAY_NOT_DRAW_A_MAP: ResourceKind[] = ['iiif-image', 'iiif-manifest', 'pmtiles'];
 
 /**
  * Every previewable resource a record's references point at, in the order they're offered to the
